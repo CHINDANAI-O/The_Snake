@@ -2,7 +2,7 @@
 
 A modern snake game with a purple-black theme. All the game logic is written in Rust, in a single file: `main.rs`.
 
-**Play:** https://chindanai-o.github.io/The-Snake/
+**Play:** https://chindanai-o.github.io/The_Snake/
 
 ## How to play
 - Name your snake first: the game starts only once it has a name. The name is remembered and floats above the snake's head.
