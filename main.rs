@@ -936,7 +936,15 @@ const PAGE: &str = r##"<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07040d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="The Snake">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-512.png">
+<link rel="manifest" href="manifest.webmanifest">
 <title>The Snake</title>
 <style>
   :root{
@@ -1055,6 +1063,32 @@ const PAGE: &str = r##"<!DOCTYPE html>
     .power{top:14px}
     .toast{font-size:19px}
   }
+  /* Phones: stay clear of the notch and home bar; no scrolling, zooming or text selection while swiping. */
+  @media (pointer:coarse){
+    html{overscroll-behavior:none}
+    body{position:fixed;inset:0;height:auto;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+      -webkit-tap-highlight-color:transparent;
+      padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+    button,input{touch-action:manipulation}
+  }
+  @media (pointer:coarse) and (max-height:600px){
+    .card p,.card .hint{display:none}
+    .card h1{margin-bottom:10px}
+  }
+  /* Phone held sideways: scores beside the board instead of above it. */
+  @media (pointer:coarse) and (orientation:landscape) and (max-height:520px){
+    .app{flex-direction:row;gap:20px}
+    header{width:auto;flex-direction:column;align-items:flex-start}
+    .stats{flex-direction:column;gap:8px}
+    .stat{text-align:left;min-width:92px;padding:6px 12px}
+    footer,.legend,.card .hint{display:none}
+    .card{padding:14px 20px}
+    .card h1{font-size:26px}
+    .card .big{font-size:40px;margin:0 0 8px}
+    .badge{margin:0 0 10px}
+    .name{margin-bottom:12px}
+    .link{margin-top:8px}
+  }
 </style>
 </head>
 <body>
@@ -1121,8 +1155,8 @@ const PAGE: &str = r##"<!DOCTYPE html>
       connecting: 'CONNECTING…', connectingText: 'Connecting to the Rust server',
       down: 'DISCONNECTED', downText: 'Rust server not found. Run <kbd>main.exe</kbd> and wait a moment.<br>(Reconnects automatically)',
       footer: 'Move with ' + ARROWS + ' · Start / Restart <kbd>Space</kbd> / <kbd>Enter</kbd>',
-      footerTouch: 'Swipe on the board to move',
-      pressStartTouch: 'Swipe on the board to steer',
+      footerTouch: 'Swipe anywhere to move',
+      pressStartTouch: 'Swipe anywhere to steer',
       loading: 'LOADING…', loadingText: 'Starting the Rust engine (WebAssembly)',
       failText: 'This browser could not start the game (WebAssembly is required).',
       lgFood: 'Food: +10 and grow longer',
@@ -1141,8 +1175,8 @@ const PAGE: &str = r##"<!DOCTYPE html>
       connecting: '接続中…', connectingText: 'Rust サーバーに接続しています',
       down: '接続が切れました', downText: 'Rust サーバーが見つかりません。<kbd>main.exe</kbd> を起動して少しお待ちください。<br>（自動的に再接続します）',
       footer: ARROWS + ' で移動 · スタート / リスタート <kbd>Space</kbd> / <kbd>Enter</kbd>',
-      footerTouch: '盤面をスワイプして移動',
-      pressStartTouch: '盤面をスワイプして操作',
+      footerTouch: '画面のどこでもスワイプで移動',
+      pressStartTouch: '画面のどこでもスワイプで操作',
       loading: '読み込み中…', loadingText: 'Rust エンジン（WebAssembly）を起動しています',
       failText: 'このブラウザではゲームを起動できません（WebAssembly が必要です）。',
       lgFood: 'エサ：+10、体が長くなる',
@@ -1180,7 +1214,15 @@ const PAGE: &str = r##"<!DOCTYPE html>
   // ── layout ──
   function resize() {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const avail = Math.min(window.innerWidth - 40, window.innerHeight - 150);
+    let availW = window.innerWidth - 40, availH = window.innerHeight - 150;
+    if (TOUCH) {
+      // Leave out the notch / home bar; sideways, the scores sit beside the board.
+      const p = getComputedStyle(document.body), px = (v) => parseFloat(v) || 0;
+      const side = window.matchMedia('(orientation:landscape) and (max-height:520px)').matches;
+      availW += 14 - px(p.paddingLeft) - px(p.paddingRight) - (side ? 150 : 0);
+      availH += (side ? 118 : 0) - px(p.paddingTop) - px(p.paddingBottom);
+    }
+    const avail = Math.min(availW, availH);
     cell = Math.max(12, Math.min(30, Math.floor(avail / Math.max(N, M))));
     const w = cell * N, h = cell * M;
     canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
@@ -1387,23 +1429,24 @@ const PAGE: &str = r##"<!DOCTYPE html>
     }
   });
 
-  // Touch: swipe on the board to turn (fires mid-swipe, so you can chain turns without lifting).
-  const boardEl = document.querySelector('.board');
+  // Touch: swipe anywhere on the screen to turn, so the thumb need not cover the snake (fires mid-swipe, so you can chain turns without lifting).
   let touchFrom = null;
-  if (boardEl) {
-    boardEl.addEventListener('touchstart', (e) => {
-      const t = e.changedTouches[0]; touchFrom = [t.clientX, t.clientY];
-    }, { passive: true });
-    boardEl.addEventListener('touchmove', (e) => {
-      if (st === 'play') e.preventDefault();
-      if (!touchFrom) return;
-      const t = e.changedTouches[0], dx = t.clientX - touchFrom[0], dy = t.clientY - touchFrom[1];
-      if (Math.max(Math.abs(dx), Math.abs(dy)) < 18) return;
-      press(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'R' : 'L') : (dy > 0 ? 'D' : 'U'));
-      touchFrom = [t.clientX, t.clientY];
-    }, { passive: false });
-    boardEl.addEventListener('touchend', () => { touchFrom = null; }, { passive: true });
-  }
+  document.addEventListener('touchstart', (e) => {
+    const onControl = e.target.closest && e.target.closest('button,input,label');
+    const t = e.changedTouches[0];
+    touchFrom = onControl ? null : [t.clientX, t.clientY];
+  }, { passive: true });
+  document.addEventListener('touchmove', (e) => {
+    if (st === 'play') e.preventDefault();
+    if (!touchFrom) return;
+    const t = e.changedTouches[0], dx = t.clientX - touchFrom[0], dy = t.clientY - touchFrom[1];
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 18) return;
+    press(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'R' : 'L') : (dy > 0 ? 'D' : 'U'));
+    touchFrom = [t.clientX, t.clientY];
+  }, { passive: false });
+  const endTouch = () => { touchFrom = null; };
+  document.addEventListener('touchend', endTouch, { passive: true });
+  document.addEventListener('touchcancel', endTouch, { passive: true });
 
   // ── effects ──
   function burst(x, y, hue, count) {

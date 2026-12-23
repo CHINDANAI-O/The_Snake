@@ -6,7 +6,8 @@ A modern snake game with a purple-black theme. All the game logic is written in 
 
 ## How to play
 - Name your snake first: the game starts only once it has a name. The name is remembered and floats above the snake's head.
-- Arrow keys (or WASD) to move. On a phone, swipe on the board.
+- Arrow keys (or WASD) to move. On a phone, swipe anywhere on the screen (upright or sideways).
+- To play it like an app, open the page on your phone and choose Share → Add to Home Screen.
 - `Space` / `Enter` to start or restart.
 - The speed stays the same for the whole game.
 - Food: +10 points, and the snake grows longer.
